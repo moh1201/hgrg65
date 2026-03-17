@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>كاشف الأدغال الزراعية - بالذكاء الاصطناعي</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Tajawal:wght@300;400;500;700&display=swap');
+
+  :root {
+    --green-deep: #0d2b1a;
+    --green-mid: #1a4d2e;
+    --green-bright: #2d8a4e;
+    --green-lime: #4ade80;
+    --amber: #f59e0b;
+    --red-weed: #ef4444;
+    --cream: #f0ece4;
+    --soil: #8b6343;
+    --soil-light: #c4a882;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Cairo', sans-serif;
+    background: var(--green-deep);
+    color: var(--cream);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: 
+      radial-gradient(ellipse at 20% 50%, rgba(45,138,78,0.15) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(74,222,128,0.08) 0%, transparent 50%),
+      radial-gradient(ellipse at 60% 80%, rgba(139,99,67,0.2) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    padding: 30px 0 20px;
+    position: relative;
+  }
+
+  .header-badge {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--green-bright), var(--green-lime));
+    color: var(--green-deep);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 16px;
+    border-radius: 20px;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+
+  .header h1 {
+    font-size: clamp(28px, 5vw, 48px);
+    font-weight: 900;
+    line-height: 1.2;
+    background: linear-gradient(135deg, var(--green-lime), var(--cream));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 8px;
+  }
+
+  .header p {
+    color: var(--soil-light);
+    font-size: 14px;
+    font-family: 'Tajawal', sans-serif;
+  }
+
+  /* Decorative divider */
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0;
+  }
+  .divider::before, .divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--green-bright), transparent);
+  }
+  .divider span { color: var(--green-lime); font-size: 18px; }
+
+  /* Camera Section */
+  .camera-section {
+    background: rgba(26,77,46,0.4);
+    border: 1px solid rgba(74,222,128,0.2);
+    border-radius: 24px;
+    overflow: hidden;
+    margin-bottom: 20px;
+    backdrop-filter: blur(10px);
+  }
+
+  .camera-wrapper {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16/9;
+    background: #000;
+    overflow: hidden;
+    max-height: 400px;
+  }
+
+  #videoElement {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  #canvasElement {
+    display: none;
+  }
+
+  #previewImage {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+  }
+
+  /* Scanning overlay */
+  .scan-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: none;
+  }
+
+  .scan-overlay.active { display: block; }
+
+  .scan-line {
+    position: absolute;
+    left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(to right, transparent, var(--green-lime), transparent);
+    animation: scanDown 2s linear infinite;
+    box-shadow: 0 0 10px var(--green-lime);
+  }
+
+  @keyframes scanDown {
+    0% { top: 0; opacity: 1; }
+    100% { top: 100%; opacity: 0.3; }
+  }
+
+  /* Corner markers */
+  .corner {
+    position: absolute;
+    width: 30px; height: 30px;
+    border-color: var(--green-lime);
+    border-style: solid;
+  }
+  .corner.tl { top: 16px; left: 16px; border-width: 3px 0 0 3px; }
+  .corner.tr { top: 16px; right: 16px; border-width: 3px 3px 0 0; }
+  .corner.bl { bottom: 16px; left: 16px; border-width: 0 0 3px 3px; }
+  .corner.br { bottom: 16px; right: 16px; border-width: 0 3px 3px 0; }
+
+  /* Camera overlay placeholder */
+  .camera-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #0a1f12, #0d2b1a);
+    gap: 12px;
+  }
+
+  .camera-icon {
+    width: 80px;
+    height: 80px;
+    background: rgba(74,222,128,0.1);
+    border: 2px dashed rgba(74,222,128,0.4);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 0.7; }
+    50% { transform: scale(1.05); opacity: 1; }
+  }
+
+  .camera-placeholder p {
+    color: var(--soil-light);
+    font-size: 13px;
+    text-align: center;
+  }
+
+  /* Controls */
+  .controls {
+    padding: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+  }
+
+  .btn {
+    padding: 12px 28px;
+    border-radius: 50px;
+    font-family: 'Cairo', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--green-bright), var(--green-lime));
+    color: var(--green-deep);
+    box-shadow: 0 4px 20px rgba(74,222,128,0.3);
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(74,222,128,0.5);
+  }
+
+  .btn-secondary {
+    background: rgba(74,222,128,0.1);
+    color: var(--green-lime);
+    border: 1px solid rgba(74,222,128,0.3);
+  }
+
+  .btn-secondary:hover {
+    background: rgba(74,222,128,0.2);
+    transform: translateY(-2px);
+  }
+
+  .btn-danger {
+    background: rgba(239,68,68,0.15);
+    color: #f87171;
+    border: 1px solid rgba(239,68,68,0.3);
+  }
+
+  .btn-danger:hover {
+    background: rgba(239,68,68,0.25);
+    transform: translateY(-2px);
+  }
+
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none !important;
+  }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 2px dashed rgba(74,222,128,0.3);
+    border-radius: 16px;
+    padding: 30px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    margin: 0 20px 20px;
+  }
+
+  .upload-zone:hover {
+    border-color: var(--green-lime);
+    background: rgba(74,222,128,0.05);
+  }
+
+  .upload-zone input { display: none; }
+  .upload-zone p { color: var(--soil-light); font-size: 13px; margin-top: 8px; }
+
+  /* Status bar */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    background: rgba(0,0,0,0.3);
+    font-size: 12px;
+    color: var(--soil-light);
+    border-top: 1px solid rgba(74,222,128,0.1);
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--soil-light);
+  }
+
+  .status-dot.active { background: var(--green-lime); animation: blink 1s ease-in-out infinite; }
+  .status-dot.analyzing { background: var(--amber); animation: blink 0.5s ease-in-out infinite; }
+  .status-dot.error { background: var(--red-weed); }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* Loading spinner */
+  .loading-section {
+    display: none;
+    text-align: center;
+    padding: 40px;
+    background: rgba(26,77,46,0.4);
+    border: 1px solid rgba(74,222,128,0.2);
+    border-radius: 24px;
+    margin-bottom: 20px;
+    backdrop-filter: blur(10px);
+  }
+
+  .loading-section.active { display: block; }
+
+  .spinner {
+    width: 60px;
+    height: 60px;
+    border: 3px solid rgba(74,222,128,0.2);
+    border-top-color: var(--green-lime);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin: 0 auto 20px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-section h3 {
+    color: var(--green-lime);
+    font-size: 18px;
+    margin-bottom: 8px;
+  }
+
+  .loading-section p {
+    color: var(--soil-light);
+    font-size: 13px;
+    font-family: 'Tajawal', sans-serif;
+  }
+
+  /* Report Section */
+  .report-section {
+    display: none;
+    background: rgba(26,77,46,0.4);
+    border: 1px solid rgba(74,222,128,0.2);
+    border-radius: 24px;
+    overflow: hidden;
+    margin-bottom: 20px;
+    backdrop-filter: blur(10px);
+  }
+
+  .report-section.active { display: block; }
+
+  .report-header {
+    padding: 20px 24px;
+    background: linear-gradient(135deg, rgba(45,138,78,0.4), rgba(13,43,26,0.4));
+    border-bottom: 1px solid rgba(74,222,128,0.15);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: gap;
+    gap: 12px;
+  }
+
+  .report-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .report-icon {
+    width: 48px;
+    height: 48px;
+    background: rgba(74,222,128,0.15);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+  }
+
+  .report-title h2 {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--green-lime);
+  }
+
+  .report-title p {
+    font-size: 12px;
+    color: var(--soil-light);
+    font-family: 'Tajawal', sans-serif;
+  }
+
+  .report-timestamp {
+    font-size: 11px;
+    color: var(--soil-light);
+    font-family: 'Tajawal', sans-serif;
+    text-align: left;
+  }
+
+  /* Risk badge */
+  .risk-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .risk-high { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+  .risk-medium { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
+  .risk-low { background: rgba(74,222,128,0.2); color: var(--green-lime); border: 1px solid rgba(74,222,128,0.3); }
+
+  /* Report body */
+  .report-body { padding: 24px; }
+
+  /* Summary cards */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .summary-card {
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(74,222,128,0.15);
+    border-radius: 16px;
+    padding: 16px;
+    text-align: center;
+  }
+
+  .summary-card .value {
+    font-size: 28px;
+    font-weight: 900;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .summary-card .label {
+    font-size: 11px;
+    color: var(--soil-light);
+    font-family: 'Tajawal', sans-serif;
+  }
+
+  .val-red { color: var(--red-weed); }
+  .val-amber { color: var(--amber); }
+  .val-green { color: var(--green-lime); }
+  .val-blue { color: #60a5fa; }
+
+  /* Weed list */
+  .section-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--green-lime);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .weed-list { list-style: none; margin-bottom: 24px; }
+
+  .weed-item {
+    background: rgba(0,0,0,0.2);
+    border: 1px solid rgba(74,222,128,0.1);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 10px;
+    transition: border-color 0.3s;
+  }
+
+  .weed-item:hover { border-color: rgba(74,222,128,0.3); }
+
+  .weed-item-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .weed-name {
+    font-size: 15px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .weed-scientific {
+    font-size: 11px;
+    color: var(--soil-light);
+    font-style: italic;
+    font-family: 'Tajawal', sans-serif;
+    margin-bottom: 6px;
+  }
+
+  .weed-desc {
+    font-size: 12px;
+    color: var(--soil-light);
+    font-family: 'Tajawal', sans-serif;
+    line-height: 1.6;
+    margin-bottom: 8px;
+  }
+
+  /* Progress bar for coverage */
+  .coverage-bar {
+    height: 6px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+
+  .coverage-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1s ease;
+  }
+
+  .fill-red { background: linear-gradient(to right, #ef4444, #f87171); }
+  .fill-amber { background: linear-gradient(to right, #f59e0b, #fbbf24); }
+  .fill-green { background: linear-gradient(to right, #22c55e, #4ade80); }
+
+  /* Tags */
+  .tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+  .tag {
+    font-size: 10px;
+    padding: 2px 10px;
+    border-radius: 20px;
+    font-family: 'Tajawal', sans-serif;
+  }
+
+  .tag-crop { background: rgba(96,165,250,0.15); color: #93c5fd; border: 1px solid rgba(96,165,250,0.2); }
+  .tag-season { background: rgba(251,191,36,0.15); color: #fcd34d; border: 1px solid rgba(251,191,36,0.2); }
+  .tag-control { background: rgba(239,68,68,0.15); color: #fca5a5; border: 1px solid rgba(239,68,68,0.2); }
+
+  /* Recommendations */
+  .recommendations {
+    background: rgba(0,0,0,0.2);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 20px;
+    border-right: 3px solid var(--amber);
+  }
+
+  .rec-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    font-family: 'Tajawal', sans-serif;
+    line-height: 1.6;
+    color: var(--cream);
+  }
+
+  .rec-item:last-child { margin-bottom: 0; }
+
+  .rec-num {
+    min-width: 24px;
+    height: 24px;
+    background: rgba(245,158,11,0.2);
+    color: var(--amber);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    font-family: 'Cairo', sans-serif;
+    border: 1px solid rgba(245,158,11,0.3);
+    flex-shrink: 0;
+  }
+
+  /* Report footer */
+  .report-footer {
+    padding: 16px 24px;
+    background: rgba(0,0,0,0.2);
+    border-top: 1px solid rgba(74,222,128,0.1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 11px;
+    color: var(--soil-light);
+    font-family: 'Tajawal', sans-serif;
+  }
+
+  /* Error section */
+  .error-section {
+    display: none;
+    background: rgba(239,68,68,0.1);
+    border: 1px solid rgba(239,68,68,0.3);
+    border-radius: 24px;
+    padding: 30px;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+
+  .error-section.active { display: block; }
+  .error-section p { color: #fca5a5; font-size: 14px; margin-top: 12px; font-family: 'Tajawal', sans-serif; }
+
+  /* No weed section */
+  .no-weed-section {
+    display: none;
+    background: rgba(74,222,128,0.08);
+    border: 1px solid rgba(74,222,128,0.2);
+    border-radius: 24px;
+    padding: 40px;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+
+  .no-weed-section.active { display: block; }
+
+  .no-weed-icon {
+    font-size: 60px;
+    margin-bottom: 16px;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+
+  .no-weed-section h3 { color: var(--green-lime); font-size: 22px; margin-bottom: 8px; }
+  .no-weed-section p { color: var(--soil-light); font-size: 14px; font-family: 'Tajawal', sans-serif; }
+
+  /* Info section */
+  .info-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .info-card {
+    background: rgba(26,77,46,0.3);
+    border: 1px solid rgba(74,222,128,0.15);
+    border-radius: 16px;
+    padding: 20px;
+    text-align: center;
+  }
+
+  .info-card .icon { font-size: 28px; margin-bottom: 10px; }
+  .info-card h4 { font-size: 14px; color: var(--green-lime); margin-bottom: 6px; }
+  .info-card p { font-size: 12px; color: var(--soil-light); font-family: 'Tajawal', sans-serif; line-height: 1.5; }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .controls { gap: 8px; }
+    .btn { padding: 10px 18px; font-size: 13px; }
+    .summary-grid { grid-template-columns: repeat(2, 1fr); }
+    .report-header { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <div class="header-badge">🌾 نظام ذكاء اصطناعي زراعي</div>
+    <h1>كاشف الأدغال الزراعية</h1>
+    <p>تحليل فوري للأدغال بين المحاصيل باستخدام الذكاء الاصطناعي</p>
+  </div>
+
+  <div class="divider"><span>🌿</span></div>
+
+  <!-- Info cards -->
+  <div class="info-cards">
+    <div class="info-card">
+      <div class="icon">📷</div>
+      <h4>التقاط الصورة</h4>
+      <p>صوّر الحقل الزراعي أو ارفع صورة من الجهاز</p>
+    </div>
+    <div class="info-card">
+      <div class="icon">🤖</div>
+      <h4>تحليل بالذكاء الاصطناعي</h4>
+      <p>يحلل النموذج النباتات ويحدد الأدغال تلقائياً</p>
+    </div>
+    <div class="info-card">
+      <div class="icon">📋</div>
+      <h4>تقرير مفصّل</h4>
+      <p>تقرير شامل مع توصيات المكافحة والعلاج</p>
+    </div>
+  </div>
+
+  <!-- Camera Section -->
+  <div class="camera-section">
+    <div class="camera-wrapper">
+      <div class="camera-placeholder" id="placeholder">
+        <div class="camera-icon">📷</div>
+        <p>اضغط على "تشغيل الكاميرا" أو ارفع صورة للبدء</p>
+      </div>
+      <video id="videoElement" autoplay playsinline></video>
+      <img id="previewImage" alt="صورة الحقل" />
+      <canvas id="canvasElement"></canvas>
+      <div class="scan-overlay" id="scanOverlay">
+        <div class="scan-line"></div>
+        <div class="corner tl"></div>
+        <div class="corner tr"></div>
+        <div class="corner bl"></div>
+        <div class="corner br"></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-primary" id="startCameraBtn" onclick="startCamera()">
+        📷 تشغيل الكاميرا
+      </button>
+      <button class="btn btn-primary" id="captureBtn" onclick="captureImage()" style="display:none;">
+        🎯 التقاط صورة
+      </button>
+      <button class="btn btn-secondary" id="uploadBtn" onclick="document.getElementById('fileInput').click()">
+        📁 رفع صورة
+      </button>
+      <input type="file" id="fileInput" accept="image/*" onchange="handleFileUpload(event)" style="display:none">
+      <button class="btn btn-danger" id="resetBtn" onclick="resetAll()" style="display:none;">
+        🔄 إعادة تعيين
+      </button>
+    </div>
+
+    <div class="status-bar">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">في انتظار الصورة...</span>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading-section" id="loadingSection">
+    <div class="spinner"></div>
+    <h3>🔍 جاري التحليل...</h3>
+    <p>يقوم الذكاء الاصطناعي بفحص الصورة وتحديد الأدغال</p>
+  </div>
+
+  <!-- Error -->
+  <div class="error-section" id="errorSection">
+    <div style="font-size:48px">⚠️</div>
+    <p id="errorMessage">حدث خطأ أثناء التحليل. تأكد من وضوح الصورة وأنها تحتوي على نباتات.</p>
+  </div>
+
+  <!-- No Weed -->
+  <div class="no-weed-section" id="noWeedSection">
+    <div class="no-weed-icon">✅</div>
+    <h3>الحقل نظيف!</h3>
+    <p>لم يتم رصد أي أدغال في الصورة. محصولك في حالة ممتازة.</p>
+  </div>
+
+  <!-- Report -->
+  <div class="report-section" id="reportSection">
+    <div class="report-header">
+      <div class="report-title">
+        <div class="report-icon">🌿</div>
+        <div>
+          <h2>تقرير الأدغال الزراعية</h2>
+          <p id="reportSubtitle">تحليل شامل بالذكاء الاصطناعي</p>
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+        <div class="risk-badge" id="riskBadge">⚠️ خطورة متوسطة</div>
+        <div class="report-timestamp" id="reportTimestamp"></div>
+      </div>
+    </div>
+
+    <div class="report-body">
+      <!-- Summary -->
+      <div class="summary-grid" id="summaryGrid"></div>
+
+      <!-- Weed List -->
+      <div class="section-title">🌱 الأدغال المكتشفة</div>
+      <ul class="weed-list" id="weedList"></ul>
+
+      <!-- Recommendations -->
+      <div class="section-title">💡 توصيات المكافحة</div>
+      <div class="recommendations" id="recommendationsDiv"></div>
+    </div>
+
+    <div class="report-footer">
+      <span>🤖 تم التحليل بواسطة Claude AI</span>
+      <span id="footerConfidence">مستوى الثقة: جيد</span>
+      <button class="btn btn-secondary" onclick="resetAll()" style="padding:6px 16px; font-size:12px;">
+        🔄 تحليل جديد
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let stream = null;
+  let capturedImageBase64 = null;
+
+  function setStatus(type, text) {
+    const dot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    dot.className = 'status-dot ' + (type || '');
+    statusText.textContent = text;
+  }
+
+  async function startCamera() {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ 
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+      });
+      const video = document.getElementById('videoElement');
+      video.srcObject = stream;
+      video.style.display = 'block';
+      document.getElementById('placeholder').style.display = 'none';
+      document.getElementById('previewImage').style.display = 'none';
+      document.getElementById('startCameraBtn').style.display = 'none';
+      document.getElementById('captureBtn').style.display = 'flex';
+      document.getElementById('resetBtn').style.display = 'flex';
+      setStatus('active', 'الكاميرا تعمل — وجّه الكاميرا نحو الحقل');
+    } catch (err) {
+      setStatus('error', 'تعذّر الوصول للكاميرا — جرّب رفع صورة');
+    }
+  }
+
+  function captureImage() {
+    const video = document.getElementById('videoElement');
+    const canvas = document.getElementById('canvasElement');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    capturedImageBase64 = canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+    
+    const preview = document.getElementById('previewImage');
+    preview.src = 'data:image/jpeg;base64,' + capturedImageBase64;
+    preview.style.display = 'block';
+    video.style.display = 'none';
+    
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    document.getElementById('captureBtn').style.display = 'none';
+    
+    document.getElementById('scanOverlay').classList.add('active');
+    setStatus('analyzing', 'جاري تحليل الصورة...');
+    analyzeImage();
+  }
+
+  function handleFileUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const base64 = e.target.result.split(',')[1];
+      capturedImageBase64 = base64;
+
+      const preview = document.getElementById('previewImage');
+      preview.src = e.target.result;
+      preview.style.display = 'block';
+      document.getElementById('videoElement').style.display = 'none';
+      document.getElementById('placeholder').style.display = 'none';
+      document.getElementById('startCameraBtn').style.display = 'none';
+      document.getElementById('resetBtn').style.display = 'flex';
+
+      document.getElementById('scanOverlay').classList.add('active');
+      setStatus('analyzing', 'جاري تحليل الصورة...');
+      analyzeImage();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function analyzeImage() {
+    document.getElementById('loadingSection').classList.add('active');
+    document.getElementById('reportSection').classList.remove('active');
+    document.getElementById('errorSection').classList.remove('active');
+    document.getElementById('noWeedSection').classList.remove('active');
+
+    try {
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageBase64: capturedImageBase64 })
+      });
+
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'فشل الاتصال بالخادم');
+      }
+
+      const result = await response.json();
+      displayReport(result);
+
+    } catch (err) {
+      document.getElementById('loadingSection').classList.remove('active');
+      document.getElementById('scanOverlay').classList.remove('active');
+      document.getElementById('errorSection').classList.add('active');
+      document.getElementById('errorMessage').textContent = 'حدث خطأ في التحليل: ' + err.message;
+      setStatus('error', 'فشل التحليل');
+    }
+  }
+
+  function displayReport(data) {
+    document.getElementById('loadingSection').classList.remove('active');
+    document.getElementById('scanOverlay').classList.remove('active');
+
+    if (!data.hasWeeds) {
+      document.getElementById('noWeedSection').classList.add('active');
+      setStatus('active', '✅ لا توجد أدغال مكتشفة');
+      return;
+    }
+
+    // Risk badge
+    const riskBadge = document.getElementById('riskBadge');
+    if (data.overallRisk === 'high') {
+      riskBadge.className = 'risk-badge risk-high';
+      riskBadge.textContent = '🔴 خطورة عالية';
+    } else if (data.overallRisk === 'medium') {
+      riskBadge.className = 'risk-badge risk-medium';
+      riskBadge.textContent = '🟡 خطورة متوسطة';
+    } else {
+      riskBadge.className = 'risk-badge risk-low';
+      riskBadge.textContent = '🟢 خطورة منخفضة';
+    }
+
+    // Timestamp
+    const now = new Date();
+    document.getElementById('reportTimestamp').innerHTML = 
+      `📅 ${now.toLocaleDateString('ar-SA')}<br>⏰ ${now.toLocaleTimeString('ar-SA', {hour:'2-digit',minute:'2-digit'})}`;
+
+    document.getElementById('reportSubtitle').textContent = 
+      `المحصول: ${data.cropType || 'غير محدد'} • الحالة: ${data.fieldCondition || ''}`;
+
+    // Summary cards
+    const summaryGrid = document.getElementById('summaryGrid');
+    summaryGrid.innerHTML = `
+      <div class="summary-card">
+        <div class="value val-red">${data.weeds?.length || 0}</div>
+        <div class="label">نوع أدغال مكتشف</div>
+      </div>
+      <div class="summary-card">
+        <div class="value val-amber">${data.coveragePercent || 0}%</div>
+        <div class="label">نسبة التغطية</div>
+      </div>
+      <div class="summary-card">
+        <div class="value val-blue">${data.urgency || 'خلال أسبوع'}</div>
+        <div class="label">وقت التدخل</div>
+      </div>
+      <div class="summary-card">
+        <div class="value val-green">${data.confidence === 'high' ? 'عالية' : data.confidence === 'medium' ? 'متوسطة' : 'منخفضة'}</div>
+        <div class="label">دقة التحليل</div>
+      </div>
+    `;
+
+    // Weed list
+    const weedList = document.getElementById('weedList');
+    weedList.innerHTML = '';
+    (data.weeds || []).forEach(weed => {
+      const dangerColor = weed.dangerLevel === 'high' ? 'val-red' : weed.dangerLevel === 'medium' ? 'val-amber' : 'val-green';
+      const fillClass = weed.dangerLevel === 'high' ? 'fill-red' : weed.dangerLevel === 'medium' ? 'fill-amber' : 'fill-green';
+      const dangerLabel = weed.dangerLevel === 'high' ? '🔴 خطر عالي' : weed.dangerLevel === 'medium' ? '🟡 خطر متوسط' : '🟢 خطر منخفض';
+
+      const affectedTags = (weed.affectedCrops || []).map(c => `<span class="tag tag-crop">🌾 ${c}</span>`).join('');
+
+      weedList.innerHTML += `
+        <li class="weed-item">
+          <div class="weed-item-header">
+            <div class="weed-name">
+              🌿 ${weed.nameAr || 'أدغال غير محددة'}
+              <span class="risk-badge ${dangerColor === 'val-red' ? 'risk-high' : dangerColor === 'val-amber' ? 'risk-medium' : 'risk-low'}" style="font-size:10px;padding:2px 10px;">${dangerLabel}</span>
+            </div>
+            <span style="font-size:13px;color:var(--soil-light);">${weed.coveragePercent || 0}% تغطية</span>
+          </div>
+          <div class="weed-scientific">${weed.scientificName || ''} ${weed.nameEn ? '| ' + weed.nameEn : ''}</div>
+          <div class="weed-desc">${weed.description || ''}</div>
+          <div class="tag-row">
+            ${affectedTags}
+            ${weed.season ? `<span class="tag tag-season">📅 ${weed.season}</span>` : ''}
+            ${weed.controlMethod ? `<span class="tag tag-control">🧪 ${weed.controlMethod}</span>` : ''}
+          </div>
+          <div class="coverage-bar">
+            <div class="coverage-fill ${fillClass}" style="width:${weed.coveragePercent || 0}%"></div>
+          </div>
+        </li>
+      `;
+    });
+
+    // Recommendations
+    const recDiv = document.getElementById('recommendationsDiv');
+    recDiv.innerHTML = (data.recommendations || []).map((rec, i) => `
+      <div class="rec-item">
+        <div class="rec-num">${i + 1}</div>
+        <div>${rec}</div>
+      </div>
+    `).join('');
+
+    document.getElementById('footerConfidence').textContent = 
+      `دقة التحليل: ${data.confidence === 'high' ? 'عالية ✅' : data.confidence === 'medium' ? 'متوسطة ⚡' : 'منخفضة ⚠️'}`;
+
+    document.getElementById('reportSection').classList.add('active');
+    setStatus('active', `✅ تم اكتشاف ${data.weeds?.length || 0} نوع من الأدغال`);
+
+    document.getElementById('reportSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function resetAll() {
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    capturedImageBase64 = null;
+
+    document.getElementById('videoElement').style.display = 'none';
+    document.getElementById('videoElement').srcObject = null;
+    document.getElementById('previewImage').style.display = 'none';
+    document.getElementById('placeholder').style.display = 'flex';
+    document.getElementById('scanOverlay').classList.remove('active');
+
+    document.getElementById('startCameraBtn').style.display = 'flex';
+    document.getElementById('captureBtn').style.display = 'none';
+    document.getElementById('resetBtn').style.display = 'none';
+
+    document.getElementById('loadingSection').classList.remove('active');
+    document.getElementById('reportSection').classList.remove('active');
+    document.getElementById('errorSection').classList.remove('active');
+    document.getElementById('noWeedSection').classList.remove('active');
+
+    document.getElementById('fileInput').value = '';
+    setStatus('', 'في انتظار الصورة...');
+  }
+</script>
+</body>
+</html>
